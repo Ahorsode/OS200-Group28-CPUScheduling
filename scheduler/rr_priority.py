@@ -40,12 +40,14 @@ def round_robin(processes: list[Process], params: Params) -> Result:
     while pending or ready:
         admit()
         if not ready:
+            tl.idle_until(pending[0].arrival)
             continue
         pid = ready.popleft()
         tl.dispatch(pid)
         slice_ = min(quantum, remaining[pid])
         tl.run(pid, slice_)
         remaining[pid] -= slice_
+        admit()                       # arrivals during the slice go first
         if remaining[pid] == 0:
             tl.finish(pid)
         else:
