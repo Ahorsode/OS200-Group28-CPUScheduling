@@ -40,3 +40,28 @@ def sjf(processes: list[Process], params: Params) -> Result:
         tl.finish(shortest.pid)
         waiting.remove(shortest)
     return tl.result("SJF", processes)
+
+
+@register("SRTF", owner=OWNER)
+def srtf(processes: list[Process], params: Params) -> Result:
+    order = input_order(processes)
+    tl = Timeline(params.cs_cost)
+    remaining = {p.pid: p.burst for p in processes}
+    arrival = {p.pid: p.arrival for p in processes}
+    running: str | None = None
+
+    while remaining:
+        ready = [pid for pid in remaining if arrival[pid] <= tl.time]
+        if not ready:
+            tl.idle_until(min(arrival[pid] for pid in remaining))
+            continue
+        best = min(ready, key=lambda pid: (remaining[pid], arrival[pid], order[pid]))
+        tl.dispatch(best, f"(remaining {remaining[best]})")
+        running = best
+        tl.run(best, 1)
+        remaining[best] -= 1
+        if remaining[best] == 0:
+            del remaining[best]
+            tl.finish(best)
+            running = None
+    return tl.result("SRTF", processes)
