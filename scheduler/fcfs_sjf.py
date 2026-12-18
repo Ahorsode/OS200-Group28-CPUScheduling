@@ -21,3 +21,22 @@ def fcfs(processes: list[Process], params: Params) -> Result:
         tl.run(p.pid, p.burst)
         tl.finish(p.pid)
     return tl.result("FCFS", processes)
+
+
+@register("SJF", owner=OWNER)
+def sjf(processes: list[Process], params: Params) -> Result:
+    order = input_order(processes)
+    tl = Timeline(params.cs_cost)
+    waiting = sorted(processes, key=lambda p: (p.arrival, order[p.pid]))
+    while waiting:
+        ready = [p for p in waiting if p.arrival <= tl.time]
+        if not ready:
+            tl.idle_until(waiting[0].arrival)
+            continue
+        shortest = min(ready, key=lambda p: (p.burst, p.arrival, order[p.pid]))
+        others = ", ".join(f"{p.pid}={p.burst}" for p in ready)
+        tl.dispatch(shortest.pid, f"(shortest burst among ready: {others})")
+        tl.run(shortest.pid, shortest.burst)
+        tl.finish(shortest.pid)
+        waiting.remove(shortest)
+    return tl.result("SJF", processes)
