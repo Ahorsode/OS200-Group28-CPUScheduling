@@ -1,0 +1,24 @@
+"""
+Round Robin and Priority (with aging) schedulers.
+
+Module owner: Stephen Kwasi Asenso (Module 2)
+
+* Round Robin - each process runs for at most one time quantum, then goes to
+  the back of the ready queue. Processes that arrive during a time slice join
+  the queue before the process that was just preempted.
+* Priority with aging - preemptive. The ready process with the best (lowest)
+  priority number runs. To stop starvation, every `aging_interval` time units
+  a process spends waiting in the ready queue, its priority number drops by
+  `aging_step` (it never goes below 0). Aging is turned off with interval 0.
+
+Ties: arrival time first, then input order. In Priority the running process
+keeps the CPU on a tie, so no needless context switch.
+"""
+from __future__ import annotations
+
+from collections import deque
+
+from .core import Params, Process, Result, Timeline, input_order
+from .registry import register
+
+OWNER = "Stephen Kwasi Asenso"
