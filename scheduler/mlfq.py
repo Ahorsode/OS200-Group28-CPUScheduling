@@ -5,10 +5,17 @@ Module owner: Benjamin Delali Ahorsode (Module 3)
 
 Rules:
 1. A new process enters the top queue (Q0).
-2. The CPU runs a process from the highest non-empty queue.
+2. The CPU runs a process from the highest non-empty queue. If a process
+   arrives in a higher queue while a lower-level process runs, the running
+   process is preempted and goes to the tail of its own queue.
 3. Each upper level has a time allotment (its quantum). When a process has
-   used its whole allotment at a level, it moves down one level.
+   used its whole allotment at a level, it moves down one level. The time
+   counts across preemptions, so a process cannot stay high just by being
+   interrupted.
 4. The lowest level has no quantum: it runs first-come, first-served.
+5. Priority boost (optional): every `mlfq_boost` time units every process,
+   including the running one, moves back to Q0 with a fresh allotment. This
+   stops long jobs from starving at the bottom.
 """
 from __future__ import annotations
 
@@ -35,6 +42,8 @@ def mlfq(processes: list[Process], params: Params) -> Result:
     tl = Timeline(params.cs_cost)
     running: str | None = None
     finished = 0
+    boost = params.mlfq_boost
+    next_boost = boost if boost > 0 else None
 
     def admit() -> None:
         while pending and pending[0].arrival <= tl.time:
@@ -46,8 +55,29 @@ def mlfq(processes: list[Process], params: Params) -> Result:
     def highest_ready() -> int | None:
         return next((i for i, q in enumerate(queues) if q), None)
 
+    def priority_boost() -> None:
+        for lower in queues[1:]:
+            queues[0].extend(lower)
+            lower.clear()
+        for pid in level:
+            level[pid], used[pid] = 0, 0
+        tl.note("priority boost: every process back to Q0")
+
     while finished < len(processes):
         admit()
+
+        if next_boost is not None and tl.time >= next_boost:
+            while next_boost <= tl.time:
+                next_boost += boost
+            if running is not None or highest_ready() is not None:
+                priority_boost()
+
+        if running is not None:
+            top = highest_ready()
+            if top is not None and top < level[running]:
+                queues[level[running]].append(running)
+                tl.note(f"{running} preempted by Q{top}, back to tail of Q{level[running]}")
+                running = None
 
         if running is None:
             top = highest_ready()
@@ -76,4 +106,7 @@ def mlfq(processes: list[Process], params: Params) -> Result:
 
 
 def describe(params: Params) -> str:
-    return "q=" + "/".join(str(q) for q in params.mlfq_quanta) + "/FCFS"
+    text = "q=" + "/".join(str(q) for q in params.mlfq_quanta) + "/FCFS"
+    if params.mlfq_boost:
+        text += f", boost={params.mlfq_boost}"
+    return text
