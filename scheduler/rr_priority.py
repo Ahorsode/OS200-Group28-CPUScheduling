@@ -22,3 +22,32 @@ from .core import Params, Process, Result, Timeline, input_order
 from .registry import register
 
 OWNER = "Stephen Kwasi Asenso"
+
+
+@register("RR", owner=OWNER)
+def round_robin(processes: list[Process], params: Params) -> Result:
+    quantum = params.quantum
+    order = input_order(processes)
+    pending = deque(sorted(processes, key=lambda p: (p.arrival, order[p.pid])))
+    remaining = {p.pid: p.burst for p in processes}
+    ready: deque[str] = deque()
+    tl = Timeline(params.cs_cost)
+
+    def admit() -> None:
+        while pending and pending[0].arrival <= tl.time:
+            ready.append(pending.popleft().pid)
+
+    while pending or ready:
+        admit()
+        if not ready:
+            continue
+        pid = ready.popleft()
+        tl.dispatch(pid)
+        slice_ = min(quantum, remaining[pid])
+        tl.run(pid, slice_)
+        remaining[pid] -= slice_
+        if remaining[pid] == 0:
+            tl.finish(pid)
+        else:
+            ready.append(pid)
+    return tl.result("RR", processes)
