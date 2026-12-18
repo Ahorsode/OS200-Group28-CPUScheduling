@@ -64,3 +64,14 @@ class SRTFTest(unittest.TestCase):
                                      ("P1", 10, 17), ("P3", 17, 26)])
         self.assertAlmostEqual(r.avg_waiting, 6.5)
         self.assertEqual(r.switches, 4)
+
+    def test_tie_keeps_running_process(self):
+        # At t=2, B arrives with 2 units, equal to A's remaining 2: A keeps going.
+        ps = [Process("A", 0, 4), Process("B", 2, 2)]
+        r = srtf(ps, Params())
+        self.assertEqual(blocks(r), [("A", 0, 4), ("B", 4, 6)])
+        self.assertEqual(r.switches, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
