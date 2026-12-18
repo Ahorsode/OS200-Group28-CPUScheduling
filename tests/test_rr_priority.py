@@ -58,6 +58,21 @@ class PriorityTest(unittest.TestCase):
         r = priority_aging(ps, Params(aging_interval=0))
         self.assertEqual(blocks(r), [("A", 0, 2), ("B", 2, 4), ("A", 4, 7)])
 
+    STARVING = [Process("P1", 0, 2, 5), Process("P2", 0, 4, 1),
+                Process("P3", 4, 4, 1), Process("P4", 8, 4, 1)]
+
+    def test_without_aging_low_priority_waits_for_everyone(self):
+        r = priority_aging(self.STARVING, Params(aging_interval=0))
+        self.assertEqual(r.completion["P1"], 14)
+
+    def test_aging_stops_starvation(self):
+        # Aging every 2 units: P1's priority goes 5 -> 4 (t2) -> 3 (t4) -> 2 (t6)
+        # -> 1 (t8). At t=8 it ties with P4 (priority 1) and wins on arrival time,
+        # so it runs 8-10 instead of waiting until 12.
+        r = priority_aging(self.STARVING, Params(aging_interval=2, aging_step=1))
+        self.assertEqual(blocks(r), [("P2", 0, 4), ("P3", 4, 8), ("P1", 8, 10), ("P4", 10, 14)])
+        self.assertEqual(r.completion["P1"], 10)
+
 
 if __name__ == "__main__":
     unittest.main()
