@@ -52,3 +52,15 @@ class SJFTest(unittest.TestCase):
         r = sjf(ps, Params())
         self.assertEqual([s.pid for s in r.segments], ["P1", "P2", "P4", "P3"])
         self.assertAlmostEqual(r.avg_waiting, 7.75)   # 0 + 7 + 15 + 9
+
+
+class SRTFTest(unittest.TestCase):
+    def test_textbook_example(self):
+        # P1 0/8, P2 1/4, P3 2/9, P4 3/5:
+        # P1 0-1, P2 1-5, P4 5-10, P1 10-17, P3 17-26. Waits 9, 0, 15, 2 -> 6.5.
+        ps = [Process("P1", 0, 8), Process("P2", 1, 4), Process("P3", 2, 9), Process("P4", 3, 5)]
+        r = srtf(ps, Params())
+        self.assertEqual(blocks(r), [("P1", 0, 1), ("P2", 1, 5), ("P4", 5, 10),
+                                     ("P1", 10, 17), ("P3", 17, 26)])
+        self.assertAlmostEqual(r.avg_waiting, 6.5)
+        self.assertEqual(r.switches, 4)
