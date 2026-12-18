@@ -10,8 +10,8 @@ in one table, and lets you change the parameters while it runs.
 
 | Module | Algorithms | Owner | Files |
 |---|---|---|---|
-| 1 | FCFS, SJF, SRTF | `<Member 2 full name>` | `scheduler/fcfs_sjf.py`, `tests/test_fcfs_sjf.py` |
-| 2 | Round Robin (set the quantum), Priority with aging | `<Member 3 full name>` | `scheduler/rr_priority.py`, `tests/test_rr_priority.py` |
+| 1 | FCFS, SJF, SRTF | Florence Ankomah | `scheduler/fcfs_sjf.py`, `tests/test_fcfs_sjf.py` |
+| 2 | Round Robin (set the quantum), Priority with aging | Stephen Kwasi Asenso | `scheduler/rr_priority.py`, `tests/test_rr_priority.py` |
 | 3 | MLFQ and context-switch cost | Benjamin Delali Ahorsode | `scheduler/mlfq.py`, `scheduler/context_switch.py`, `tests/test_mlfq.py`, `tests/test_context_switch.py` |
 
 Shared work: `scheduler/core.py` (process model, timeline, metrics), `scheduler/loader.py` (CSV/JSON input),
