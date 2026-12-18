@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
+from .compare import format_table
 from .core import Params, Process, Result
 from .registry import run_algorithms
 
@@ -51,10 +52,8 @@ def sweep_table(rows: list[OverheadRow]) -> str:
     headers = ["Algorithm", "CS cost", "Switches", "Overhead", "Avg WT", "Avg TAT", "Efficiency %"]
     body = [[r.algorithm, r.cs_cost, r.switches, r.overhead,
              f"{r.avg_waiting:.2f}", f"{r.avg_turnaround:.2f}", f"{r.efficiency:.1f}"]
-            for r in sorted(rows, key=lambda r: (r.algorithm, r.cs_cost))]
-    widths = [max(len(str(x)) for x in col) for col in zip(headers, *body)]
-    line = lambda cells: "  ".join(str(c).ljust(w) for c, w in zip(cells, widths))
-    return "\n".join([line(headers), line(["-" * w for w in widths])] + [line(r) for r in body])
+            for r in rows]
+    return format_table(headers, body)
 
 
 def sweep_summary(rows: list[OverheadRow]) -> str:
