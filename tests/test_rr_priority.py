@@ -6,7 +6,7 @@ Owner: Stephen Kwasi Asenso (Module 2)
 import unittest
 
 from scheduler.core import CS, Params, Process
-from scheduler.rr_priority import round_robin
+from scheduler.rr_priority import priority_aging, round_robin
 
 
 def blocks(result):
@@ -40,6 +40,23 @@ class RoundRobinTest(unittest.TestCase):
         r = round_robin(ps, Params(quantum=1, cs_cost=1))
         self.assertEqual(blocks(r), [("A", 0, 1), (CS, 1, 2), ("B", 2, 3), (CS, 3, 4),
                                      ("A", 4, 5), (CS, 5, 6), ("B", 6, 7)])
+
+
+class PriorityTest(unittest.TestCase):
+    def test_textbook_example(self):
+        # Bursts 10, 1, 2, 1, 5 and priorities 3, 1, 4, 5, 2, all at t=0:
+        # order P2, P5, P1, P3, P4. Waits 6, 0, 16, 18, 1 -> 8.2.
+        ps = [Process("P1", 0, 10, 3), Process("P2", 0, 1, 1), Process("P3", 0, 2, 4),
+              Process("P4", 0, 1, 5), Process("P5", 0, 5, 2)]
+        r = priority_aging(ps, Params(aging_interval=0))
+        self.assertEqual([s.pid for s in r.segments], ["P2", "P5", "P1", "P3", "P4"])
+        self.assertAlmostEqual(r.avg_waiting, 8.2)
+
+    def test_preemption(self):
+        # B (priority 1) arrives at t=2 and preempts A (priority 3).
+        ps = [Process("A", 0, 5, 3), Process("B", 2, 2, 1)]
+        r = priority_aging(ps, Params(aging_interval=0))
+        self.assertEqual(blocks(r), [("A", 0, 2), ("B", 2, 4), ("A", 4, 7)])
 
 
 if __name__ == "__main__":
