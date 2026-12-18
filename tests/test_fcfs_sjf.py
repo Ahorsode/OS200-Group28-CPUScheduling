@@ -35,3 +35,20 @@ class FCFSTest(unittest.TestCase):
         r = fcfs(ps, Params(cs_cost=1))
         self.assertEqual(blocks(r), [("IDLE", 0, 2), ("A", 2, 4), ("IDLE", 4, 6),
                                      (CS, 6, 7), ("B", 7, 8)])
+
+
+class SJFTest(unittest.TestCase):
+    def test_textbook_example(self):
+        # P1=6, P2=8, P3=7, P4=3, all at t=0: order P4, P1, P3, P2.
+        # Waits: P1=3, P2=16, P3=9, P4=0 -> average 7.
+        ps = [Process("P1", 0, 6), Process("P2", 0, 8), Process("P3", 0, 7), Process("P4", 0, 3)]
+        r = sjf(ps, Params())
+        self.assertEqual([s.pid for s in r.segments], ["P4", "P1", "P3", "P2"])
+        self.assertAlmostEqual(r.avg_waiting, 7.0)
+
+    def test_non_preemptive(self):
+        # P2 is shorter but arrives after P1 has started, so P1 keeps the CPU.
+        ps = [Process("P1", 0, 8), Process("P2", 1, 4), Process("P3", 2, 9), Process("P4", 3, 5)]
+        r = sjf(ps, Params())
+        self.assertEqual([s.pid for s in r.segments], ["P1", "P2", "P4", "P3"])
+        self.assertAlmostEqual(r.avg_waiting, 7.75)   # 0 + 7 + 15 + 9
