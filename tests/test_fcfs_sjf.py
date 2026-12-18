@@ -21,3 +21,17 @@ class FCFSTest(unittest.TestCase):
         self.assertEqual(blocks(r), [("P1", 0, 24), ("P2", 24, 27), ("P3", 27, 30)])
         self.assertAlmostEqual(r.avg_waiting, 17.0)
         self.assertAlmostEqual(r.avg_turnaround, 27.0)
+
+    def test_convoy_order_matters(self):
+        # FCFS follows arrival time, not file order. With the short jobs arriving
+        # first, nobody waits behind the long job: waits P1=4, P2=0, P3=2 -> 2.
+        ps = [Process("P1", 2, 24), Process("P2", 0, 3), Process("P3", 1, 3)]
+        r = fcfs(ps, Params())
+        self.assertEqual([s.pid for s in r.segments], ["P2", "P3", "P1"])
+        self.assertAlmostEqual(r.avg_waiting, 2.0)
+
+    def test_idle_gap_and_switch_cost(self):
+        ps = [Process("A", 2, 2), Process("B", 6, 1)]
+        r = fcfs(ps, Params(cs_cost=1))
+        self.assertEqual(blocks(r), [("IDLE", 0, 2), ("A", 2, 4), ("IDLE", 4, 6),
+                                     (CS, 6, 7), ("B", 7, 8)])
