@@ -58,10 +58,11 @@ def round_robin(processes: list[Process], params: Params) -> Result:
 
 @register("Priority", owner=OWNER)
 def priority_aging(processes: list[Process], params: Params) -> Result:
+    interval, step = params.aging_interval, params.aging_step
     order = input_order(processes)
     arrival = {p.pid: p.arrival for p in processes}
     remaining = {p.pid: p.burst for p in processes}
-    effective = {p.pid: p.priority for p in processes}
+    effective = {p.pid: p.priority for p in processes}   # priority after aging
     tl = Timeline(params.cs_cost)
     running: str | None = None
 
@@ -71,6 +72,8 @@ def priority_aging(processes: list[Process], params: Params) -> Result:
             tl.idle_until(min(arrival[pid] for pid in remaining))
             continue
         best = min(ready, key=lambda pid: (effective[pid], pid != running, arrival[pid], order[pid]))
+        if running is not None and best != running and running in remaining:
+            tl.note(f"{best} (priority {effective[best]}) preempts {running} (priority {effective[running]})")
         tl.dispatch(best, f"(priority {effective[best]})")
         running = best
         tl.run(best, 1)
@@ -79,4 +82,5 @@ def priority_aging(processes: list[Process], params: Params) -> Result:
             del remaining[best]
             tl.finish(best)
 
-    return tl.result("Priority", processes)
+    label = f"aging every {interval}" if interval else "no aging"
+    return tl.result("Priority", processes, label=label)
