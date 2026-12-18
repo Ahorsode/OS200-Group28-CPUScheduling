@@ -210,7 +210,8 @@ class Timeline:
         if self.last_pid is not None:
             self.switches += 1
             if self.cs_cost > 0:
-                self.note(f"context switch {self.last_pid} -> {pid} ({self.cs_cost} units)")
+                unit = "unit" if self.cs_cost == 1 else "units"
+                self.note(f"context switch {self.last_pid} -> {pid} ({self.cs_cost} {unit})")
                 self._add(CS, self.cs_cost)
         self.last_pid = pid
         self.note(f"run {pid}" + (f" {detail}" if detail else ""))
