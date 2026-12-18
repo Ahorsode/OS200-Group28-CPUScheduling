@@ -54,3 +54,29 @@ def round_robin(processes: list[Process], params: Params) -> Result:
             tl.note(f"{pid} used its quantum ({quantum}), back of the queue with {remaining[pid]} left")
             ready.append(pid)
     return tl.result("RR", processes, label=f"q={quantum}")
+
+
+@register("Priority", owner=OWNER)
+def priority_aging(processes: list[Process], params: Params) -> Result:
+    order = input_order(processes)
+    arrival = {p.pid: p.arrival for p in processes}
+    remaining = {p.pid: p.burst for p in processes}
+    effective = {p.pid: p.priority for p in processes}
+    tl = Timeline(params.cs_cost)
+    running: str | None = None
+
+    while remaining:
+        ready = [pid for pid in remaining if arrival[pid] <= tl.time]
+        if not ready:
+            tl.idle_until(min(arrival[pid] for pid in remaining))
+            continue
+        best = min(ready, key=lambda pid: (effective[pid], pid != running, arrival[pid], order[pid]))
+        tl.dispatch(best, f"(priority {effective[best]})")
+        running = best
+        tl.run(best, 1)
+        remaining[best] -= 1
+        if remaining[best] == 0:
+            del remaining[best]
+            tl.finish(best)
+
+    return tl.result("Priority", processes)
