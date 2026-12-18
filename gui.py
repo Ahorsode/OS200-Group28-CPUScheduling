@@ -16,7 +16,8 @@ from tkinter import filedialog, ttk
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
 from scheduler import charts
-from scheduler.compare import COMPARISON_HEADERS, best_summary, comparison_rows
+from scheduler.compare import COMPARISON_HEADERS, best_summary, comparison_rows, report
+from scheduler.context_switch import cost_sweep, sweep_summary, sweep_table
 from scheduler.core import Params
 from scheduler.loader import load_processes
 from scheduler.registry import load_algorithms, run_algorithms
@@ -124,6 +125,30 @@ class SimulatorApp(tk.Tk):
         ttk.Label(compare, textvariable=self.summary, justify="left", padding=(0, 6)).pack(anchor="w")
         self.compare_canvas = self._canvas(compare)
 
+        steps = ttk.Frame(self.tabs, padding=6)
+        self.tabs.add(steps, text="Step by step")
+        top = ttk.Frame(steps)
+        top.pack(fill="x")
+        ttk.Label(top, text="Algorithm:").pack(side="left")
+        self.step_algo = tk.StringVar()
+        self.step_box = ttk.Combobox(top, textvariable=self.step_algo, state="readonly", width=34)
+        self.step_box.pack(side="left", padx=6)
+        self.step_box.bind("<<ComboboxSelected>>", lambda e: self.show_steps())
+        self.step_text = self._text(steps)
+
+        switch = ttk.Frame(self.tabs, padding=6)
+        self.tabs.add(switch, text="Context-switch cost")
+        top = ttk.Frame(switch)
+        top.pack(fill="x")
+        ttk.Label(top, text="Costs to compare:").pack(side="left")
+        self.sweep_var = tk.StringVar(value="0,1,2,3,4,5")
+        entry = ttk.Entry(top, textvariable=self.sweep_var, width=18)
+        entry.pack(side="left", padx=6)
+        entry.bind("<Return>", lambda e: self.show_sweep())
+        ttk.Button(top, text="Update", command=self.show_sweep).pack(side="left")
+        self.sweep_canvas = self._canvas(switch)
+        self.sweep_text = self._text(switch, height=9)
+
         inputs = ttk.Frame(self.tabs, padding=6)
         self.tabs.add(inputs, text="Input")
         cols = ("PID", "Arrival", "Burst", "Priority")
@@ -137,6 +162,23 @@ class SimulatorApp(tk.Tk):
         canvas = FigureCanvasTkAgg(charts.Figure(layout="constrained"), master=parent)
         canvas.get_tk_widget().pack(fill="both", expand=True)
         return canvas
+
+    def _text(self, parent, height: int | None = None) -> tk.Text:
+        frame = ttk.Frame(parent)
+        frame.pack(fill="both", expand=height is None, pady=(6, 0))
+        text = tk.Text(frame, font=("Consolas", 10), wrap="none", height=height or 30)
+        scroll = ttk.Scrollbar(frame, command=text.yview)
+        text.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        text.pack(side="left", fill="both", expand=True)
+        return text
+
+    @staticmethod
+    def _set_text(widget: tk.Text, content: str) -> None:
+        widget.configure(state="normal")
+        widget.delete("1.0", "end")
+        widget.insert("1.0", content)
+        widget.configure(state="disabled")
 
     def _chart_tab(self, title: str) -> FigureCanvasTkAgg:
         frame = ttk.Frame(self.tabs, padding=6)
@@ -202,6 +244,33 @@ class SimulatorApp(tk.Tk):
         self.summary.set(best_summary(self.results))
         charts.comparison_figure(self.results, self.compare_canvas.figure)
         self.compare_canvas.draw_idle()
+
+        names = [r.name for r in self.results]
+        self.step_box["values"] = names
+        current = self.step_algo.get().split(" (")[0]
+        match = next((n for n in names if n.split(" (")[0] == current), names[0] if names else "")
+        self.step_algo.set(match)
+        self.show_steps()
+        self.show_sweep()
+
+    def show_steps(self) -> None:
+        result = next((r for r in self.results if r.name == self.step_algo.get()), None)
+        self._set_text(self.step_text, report(result) if result else "")
+
+    def show_sweep(self) -> None:
+        try:
+            costs = sorted({int(x) for x in self.sweep_var.get().replace(" ", "").split(",") if x})
+            if not costs or min(costs) < 0:
+                raise ValueError("enter costs such as 0,1,2,4")
+        except ValueError as error:
+            self.status.set(f"Context-switch costs: {error}")
+            return
+        if not self.results:
+            return
+        rows = cost_sweep(self.processes, self.params, costs, self.selected())
+        charts.sweep_figure(rows, self.sweep_canvas.figure)
+        self.sweep_canvas.draw_idle()
+        self._set_text(self.sweep_text, sweep_summary(rows) + "\n\n" + sweep_table(rows))
 
 
 def run_gui() -> None:
