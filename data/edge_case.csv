@@ -1,0 +1,10 @@
+# Edge cases: the CPU is idle at the start (nothing arrives before t=3) and
+# again in the middle (gap before t=20); several processes arrive at the same
+# time with identical bursts and priorities (tie-breaking); one-unit bursts.
+pid,arrival,burst,priority
+P1,3,1,2
+P2,3,1,2
+P3,3,6,1
+P4,20,2,3
+P5,20,2,3
+P6,21,1,0
