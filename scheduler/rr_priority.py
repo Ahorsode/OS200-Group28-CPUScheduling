@@ -63,6 +63,7 @@ def priority_aging(processes: list[Process], params: Params) -> Result:
     arrival = {p.pid: p.arrival for p in processes}
     remaining = {p.pid: p.burst for p in processes}
     effective = {p.pid: p.priority for p in processes}   # priority after aging
+    waited = {p.pid: 0 for p in processes}               # waiting time since last aging
     tl = Timeline(params.cs_cost)
     running: str | None = None
 
@@ -74,13 +75,28 @@ def priority_aging(processes: list[Process], params: Params) -> Result:
         best = min(ready, key=lambda pid: (effective[pid], pid != running, arrival[pid], order[pid]))
         if running is not None and best != running and running in remaining:
             tl.note(f"{best} (priority {effective[best]}) preempts {running} (priority {effective[running]})")
+        start = tl.time
         tl.dispatch(best, f"(priority {effective[best]})")
         running = best
+        waited[best] = 0                 # it has the CPU, so it is no longer waiting
         tl.run(best, 1)
         remaining[best] -= 1
         if remaining[best] == 0:
             del remaining[best]
             tl.finish(best)
+
+        if interval:
+            # Everyone else in the ready queue waited during this step
+            # (including any context-switch time).
+            for pid in remaining:
+                if pid == best or arrival[pid] >= tl.time:
+                    continue
+                waited[pid] += tl.time - max(start, arrival[pid])
+                while waited[pid] >= interval:
+                    waited[pid] -= interval
+                    if effective[pid] > 0:
+                        effective[pid] = max(0, effective[pid] - step)
+                        tl.note(f"aging: {pid} priority -> {effective[pid]}")
 
     label = f"aging every {interval}" if interval else "no aging"
     return tl.result("Priority", processes, label=label)
