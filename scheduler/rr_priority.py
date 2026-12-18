@@ -43,7 +43,7 @@ def round_robin(processes: list[Process], params: Params) -> Result:
             tl.idle_until(pending[0].arrival)
             continue
         pid = ready.popleft()
-        tl.dispatch(pid)
+        tl.dispatch(pid, f"(remaining {remaining[pid]}, queue: {', '.join(ready) or 'empty'})")
         slice_ = min(quantum, remaining[pid])
         tl.run(pid, slice_)
         remaining[pid] -= slice_
@@ -51,5 +51,6 @@ def round_robin(processes: list[Process], params: Params) -> Result:
         if remaining[pid] == 0:
             tl.finish(pid)
         else:
+            tl.note(f"{pid} used its quantum ({quantum}), back of the queue with {remaining[pid]} left")
             ready.append(pid)
-    return tl.result("RR", processes)
+    return tl.result("RR", processes, label=f"q={quantum}")
